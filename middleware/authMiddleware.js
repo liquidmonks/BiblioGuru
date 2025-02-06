@@ -8,16 +8,14 @@ export const protect = async (req, res, next) => {
     if (req.headers.authorization?.startsWith('Bearer')) {
         try {
             token = req.headers.authorization.split(' ')[1];
-
-            // Decode token
             const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-            // Attach user to request object
+            // Find the user based on the role
             req.user = await User.findById(decoded.id).select('-password');
 
             next();
         } catch (error) {
-            console.error('Not authorized, token failed');
+            console.error('Not authorized, token failed:', error.message);
             res.status(401).json({error: 'Not authorized, token failed'});
         }
     } else {

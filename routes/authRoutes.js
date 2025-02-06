@@ -3,7 +3,7 @@ import {adminLogin} from '../controllers/authController.js';
 
 const router = express.Router();
 
-// Example route for admin login
+// Admin login route
 router.post('/login', adminLogin);
 
 export default router;

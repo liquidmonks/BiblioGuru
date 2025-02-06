@@ -1,7 +1,8 @@
-const {MongoClient} = require('mongodb');
-const bcrypt = require('bcrypt');
+import {MongoClient} from 'mongodb';
+import bcrypt from 'bcrypt';
 
-const uri = 'MONGO_URI=mongodb+srv://biblioadmin:<password>@bibliogurucluster.algnq.mongodb.net/?retryWrites=true&w=majority&appName=BiblioGuruCluster\n'; // Replace with your MongoDB URI
+// Correct MongoDB connection string
+const uri = 'mongodb+srv://biblioadmin:<password>@bibliogurucluster.algnq.mongodb.net/?retryWrites=true&w=majority&appName=BiblioGuruCluster'; // Replace <password> with your actual password
 const dbName = 'biblioguru'; // Replace with your database name
 
 async function addAdminUser() {
@@ -18,14 +19,24 @@ async function addAdminUser() {
         const plainPassword = 'password123';
         const saltRounds = 10;
 
+        // Hash the password
         const hashedPassword = await bcrypt.hash(plainPassword, saltRounds);
-        console.log('Hashed password:', hashedPassword);
 
+        // Check if the admin user already exists
+        const existingAdmin = await collection.findOne({username});
+        if (existingAdmin) {
+            console.log('Admin user already exists:', existingAdmin);
+            return;
+        }
+
+        // Create the admin user object
         const user = {
             username: username,
-            password: hashedPassword
+            password: hashedPassword,
+            role: 'admin',
         };
 
+        // Insert the admin user into the database
         const result = await collection.insertOne(user);
         console.log('Admin user inserted with _id:', result.insertedId);
     } catch (err) {
@@ -35,4 +46,5 @@ async function addAdminUser() {
     }
 }
 
+// Run the function
 addAdminUser().catch(console.error);
