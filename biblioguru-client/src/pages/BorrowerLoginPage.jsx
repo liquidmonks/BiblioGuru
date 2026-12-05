@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import {useNavigate} from 'react-router-dom';
 
 function BorrowerLoginPage() {
@@ -11,11 +11,11 @@ function BorrowerLoginPage() {
         e.preventDefault();
 
         try {
-            const response = await axios.post('http://localhost:5000/api/borrowers/login', {email, password});
+            const response = await api.post('/borrowers/login', {email, password});
             localStorage.setItem('token', response.data.token);
             navigate('/borrower-dashboard');
         } catch (error) {
-            console.error('Error logging in:', error);
+            console.error('Error logging in:', error.message);
             alert('Failed to log in. Please check your credentials and try again.');
         }
     };

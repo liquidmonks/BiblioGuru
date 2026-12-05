@@ -1,24 +1,18 @@
-import React, {useEffect, useState} from 'react';
-import axios from 'axios';
-import toast from 'react-hot-toast';
+import {useEffect, useState} from 'react';
+import api from '../services/api';
+import {toast} from 'react-toastify';
 
 function ManageLoansPage() {
     const [loans, setLoans] = useState([]);
-    const token = localStorage.getItem('token'); // Retrieve token for authorization
 
     // Fetch loans data on component load
     useEffect(() => {
         const fetchLoans = async () => {
             try {
-                const response = await axios.get('http://localhost:5000/api/loans', {
-                    headers: {
-                        Authorization: `Bearer ${token}`, // Include token for secured routes
-                    },
-                });
-                console.log('Fetched loans:', response.data);
+                const response = await api.get('/loans');
                 setLoans(response.data); // Populate loans data
             } catch (error) {
-                console.error('Error fetching loans:', error);
+                console.error('Error fetching loans:', error.message);
                 toast.error(
                     error.response?.data?.error || 'Failed to fetch loans. Please try again.'
                 );
@@ -26,20 +20,12 @@ function ManageLoansPage() {
         };
 
         fetchLoans();
-    }, [token]);
+    }, []);
 
     // Handle loan approval
     const handleApproveLoan = async (loanId) => {
         try {
-            await axios.post(
-                'http://localhost:5000/api/loans/approve',
-                {loanId},
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`, // Include token for secured routes
-                    },
-                }
-            );
+            await api.post(`/loans/approve/${loanId}`);
             toast.success('Loan approved successfully');
             // Update the loan status in the local state
             setLoans((prev) =>
@@ -48,7 +34,7 @@ function ManageLoansPage() {
                 )
             );
         } catch (error) {
-            console.error('Error approving loan:', error);
+            console.error('Error approving loan:', error.message);
             toast.error(
                 error.response?.data?.error || 'Error approving loan. Please try again.'
             );
@@ -58,15 +44,7 @@ function ManageLoansPage() {
     // Handle loan return verification
     const handleVerifyReturn = async (loanId) => {
         try {
-            await axios.post(
-                'http://localhost:5000/api/loans/verify-return',
-                {loanId},
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`, // Include token for secured routes
-                    },
-                }
-            );
+            await api.post(`/loans/verify-return/${loanId}`);
             toast.success('Book return verified successfully');
             // Update the verification status in the local state
             setLoans((prev) =>
@@ -77,7 +55,7 @@ function ManageLoansPage() {
                 )
             );
         } catch (error) {
-            console.error('Error verifying return:', error);
+            console.error('Error verifying return:', error.message);
             toast.error(
                 error.response?.data?.error || 'Error verifying return. Please try again.'
             );

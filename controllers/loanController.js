@@ -1,138 +1,80 @@
 import Book from '../models/Book.js';
-import Loan from '../models/Loan.js';
+import Loan, {openLoanFilter} from '../models/Loan.js';
 import moment from 'moment';
 
-// Borrow a book (Request Verification)
-export async function borrowBook(req, res) {
+export async function borrowBook(req, res, next) {
     try {
-        const borrowerId = req.user.id;
+        if (req.user.role === 'admin') return res.status(403).json({error: 'Borrower account required'});
         const book = await Book.findById(req.params.id);
-
-        if (!book) {
-            return res.status(404).json({error: 'Book not found'});
+        if (!book) return res.status(404).json({error: 'Book not found'});
+        if (book.borrowed || await Loan.exists({book: book._id, ...openLoanFilter})) {
+            return res.status(409).json({error: 'Book already has an outstanding loan'});
         }
-
-        if (book.borrowed) {
-            return res.status(400).json({error: 'Book is already borrowed'});
-        }
-
-        const existingLoan = await Loan.findOne({book: book._id, status: 'Verification'});
-        if (existingLoan) {
-            return res.status(400).json({error: 'Loan request already in verification'});
-        }
-
-        const dueDate = moment().add(14, 'days').toDate();
-
-        const loan = new Loan({
-            borrower: borrowerId,
+        await Loan.create({
             book: book._id,
-            status: 'Verification',
-            borrowedDate: new Date(),
-            dueDate: dueDate
+            borrower: req.user.id,
+            open: true,
+            dueDate: moment().add(14, 'days').toDate(),
         });
-
-        await loan.save();
-        res.status(200).json({message: 'Loan request is in verification'});
+        res.json({message: 'Loan request pending approval'});
     } catch (err) {
-        res.status(500).json({error: 'Server Error'});
+        if (err.code === 11000) return res.status(409).json({error: 'Book already has an outstanding loan'});
+        next(err);
     }
 }
 
-// Return a book (Request Verification)
-export async function returnBook(req, res) {
+export async function approveLoan(req, res, next) {
     try {
-        const book = await Book.findById(req.params.id);
-        if (!book) {
-            return res.status(404).json({error: 'Book not found'});
-        }
-
-        if (!book.borrowed) {
-            return res.status(400).json({error: 'Book is not borrowed'});
-        }
-
-        const loan = await Loan.findOne({book: book._id, status: 'Borrowed'});
-        if (loan) {
-            loan.status = 'Verification';
-            loan.returnedDate = new Date();
-            await loan.save();
-        }
-
-        res.status(200).json({message: 'Return request is in verification'});
+        const loan = await Loan.findOneAndUpdate(
+            {_id: req.params.id, status: 'Pending'}, {status: 'Approved', open: true}
+        );
+        if (!loan) return res.status(409).json({error: 'No pending loan to approve'});
+        res.json({message: 'Loan approved successfully'});
     } catch (err) {
-        res.status(500).json({error: 'Server Error'});
+        next(err);
     }
 }
 
-// Admin approves the loan
-export async function approveLoan(req, res) {
+export async function returnBook(req, res, next) {
     try {
-        const loan = await Loan.findById(req.params.id).populate('book');
-        if (!loan) {
-            return res.status(404).json({error: 'Loan not found'});
-        }
-
-        if (loan.status !== 'Verification') {
-            return res.status(400).json({error: 'Loan is not in verification state'});
-        }
-
-        if (loan.returnedDate) {
-            loan.status = 'Returned';
-            loan.book.borrowed = false;
-            loan.book.borrower = null;
-        } else {
-            loan.status = 'Borrowed';
-            loan.book.borrowed = true;
-            loan.book.borrower = loan.borrower;
-        }
-
-        await loan.book.save();
-        await loan.save();
-
-        res.status(200).json({message: 'Loan approved successfully'});
+        const loan = await Loan.findOneAndUpdate(
+            {book: req.params.id, borrower: req.user.id, status: 'Approved'},
+            {status: 'Returned', returnDate: new Date(), open: true}
+        );
+        if (!loan) return res.status(409).json({error: 'No approved loan for this borrower and book'});
+        res.json({message: 'Return pending verification'});
     } catch (err) {
-        res.status(500).json({error: 'Server Error'});
+        next(err);
     }
 }
 
-// Get loan history for borrower
-export async function getLoanHistory(req, res) {
+export async function verifyReturn(req, res, next) {
     try {
-        const borrowerId = req.user.id;
-        const loans = await Loan.find({borrower: borrowerId}).populate('book');
-
-        res.status(200).json(loans);
+        const filter = {_id: req.params.id, status: 'Returned', verification: 'Pending'};
+        const loan = await Loan.findOne(filter);
+        if (!loan) return res.status(409).json({error: 'No return awaiting verification'});
+        // Legacy checkouts also stored availability on Book. Release that copy while
+        // the outstanding loan still reserves the book, so a retry can finish safely.
+        await Book.updateOne({_id: loan.book, borrowed: true, borrower: loan.borrower}, {borrowed: false, borrower: null});
+        await Loan.updateOne(filter, {verification: 'Verified', open: false});
+        res.json({message: 'Book return verified successfully'});
     } catch (err) {
-        res.status(500).json({error: 'Server Error'});
+        next(err);
     }
 }
 
-// Get all loans for admin
-export async function getAllLoans(req, res) {
+export async function getLoanHistory(req, res, next) {
     try {
-        const loans = await Loan.find().populate('book borrower');
-        res.status(200).json(loans);
+        res.json(await Loan.find({borrower: req.user.id}).populate('book'));
     } catch (err) {
-        res.status(500).json({error: 'Server Error'});
+        next(err);
     }
 }
 
-// Verify return of a book
-export async function verifyReturn(req, res) {
+export async function getAllLoans(req, res, next) {
     try {
-        const loan = await Loan.findById(req.params.id).populate('book');
-        if (!loan) {
-            return res.status(404).json({error: 'Loan not found'});
-        }
-
-        if (loan.status !== 'Returned') {
-            return res.status(400).json({error: 'Book is not marked as returned'});
-        }
-
-        loan.verification = 'Verified';
-        await loan.save();
-
-        res.status(200).json({message: 'Book return verified successfully'});
+        res.json(await Loan.find().populate('book borrower'));
     } catch (err) {
-        res.status(500).json({error: 'Server Error'});
+        next(err);
     }
 }

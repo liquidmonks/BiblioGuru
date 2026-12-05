@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import axios from 'axios';
+import api from '../services/api';
 
 function ManageBooksPage() {
     const [books, setBooks] = useState([]);
@@ -10,10 +10,10 @@ function ManageBooksPage() {
     useEffect(() => {
         const fetchBooks = async () => {
             try {
-                const response = await axios.get('http://localhost:5000/api/books');
+                const response = await api.get('/books');
                 setBooks(response.data);
             } catch (error) {
-                console.error('Error fetching books:', error);
+                console.error('Error fetching books:', error.message);
             }
         };
         fetchBooks();
@@ -21,12 +21,12 @@ function ManageBooksPage() {
 
     const handleAddBook = async () => {
         try {
-            const response = await axios.post('http://localhost:5000/api/books', {title, author});
+            const response = await api.post('/books', {title, author});
             setBooks([...books, response.data]);
             setTitle('');
             setAuthor('');
         } catch (error) {
-            console.error('Error adding book:', error);
+            console.error('Error adding book:', error.message);
         }
     };
 
@@ -38,20 +38,20 @@ function ManageBooksPage() {
 
     const handleUpdateBook = async () => {
         try {
-            await axios.put(`http://localhost:5000/api/books/${editBook._id}`, {title, author});
+            await api.put(`/books/${editBook._id}`, {title, author});
             setEditBook(null);
             window.location.reload(); // Refresh the list after updating
         } catch (error) {
-            console.error('Error updating book:', error);
+            console.error('Error updating book:', error.message);
         }
     };
 
     const handleDelete = async (bookId) => {
         try {
-            await axios.delete(`http://localhost:5000/api/books/${bookId}`);
+            await api.delete(`/books/${bookId}`);
             setBooks(books.filter((book) => book._id !== bookId));
         } catch (error) {
-            console.error('Error deleting book:', error);
+            console.error('Error deleting book:', error.message);
         }
     };
 

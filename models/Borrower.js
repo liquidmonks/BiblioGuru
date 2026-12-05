@@ -11,6 +11,7 @@ const BorrowerSchema = new mongoose.Schema({
         unique: true, // Ensure email uniqueness
     },
     password: {
+        select: false,
         type: String,
         required: true,
     },

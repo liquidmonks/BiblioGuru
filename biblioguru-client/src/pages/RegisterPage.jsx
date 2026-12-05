@@ -1,15 +1,16 @@
-import axios from 'axios';
+import api from '../services/api';
 import {useState} from 'react';
 
 function RegisterPage() {
-    const [username, setUsername] = useState('');
+    const [name, setName] = useState('');
+    const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
 
     const handleRegister = async (e) => {
         e.preventDefault();
         try {
-            const response = await axios.post('http://localhost:5000/api/borrowers/register', {
-                username,
+            const response = await api.post('/borrowers/register', {
+                name, email,
                 password,
             });
 
@@ -19,7 +20,7 @@ function RegisterPage() {
                 alert('Something went wrong, please try again.');
             }
         } catch (error) {
-            console.error('Error registering:', error);
+            console.error('Error registering:', error.message);
             alert('Registration failed, please try again.');
         }
     };
@@ -30,12 +31,14 @@ function RegisterPage() {
                 <h1 className="text-3xl font-bold mb-6 text-center">Register</h1>
                 <input
                     type="text"
-                    placeholder="Username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="Name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
                     className="w-full mb-4 p-2 border rounded-lg"
                     required
                 />
+                <input type="email" placeholder="Email address" aria-label="Email address" required
+                       value={email} onChange={e => setEmail(e.target.value)} className="w-full mb-4 p-2 border rounded-lg"/>
                 <input
                     type="password"
                     placeholder="Password"

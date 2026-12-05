@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
-import axios from 'axios';
-import {useNavigate} from 'react-router-dom';
+import api from '../services/api';
+import {Link, useNavigate} from 'react-router-dom';
 
 function BorrowerPage() {
     const [books, setBooks] = useState([]);
@@ -9,10 +9,10 @@ function BorrowerPage() {
     useEffect(() => {
         const fetchBooks = async () => {
             try {
-                const response = await axios.get('http://localhost:5000/api/books');
+                const response = await api.get('/books');
                 setBooks(response.data);
             } catch (error) {
-                console.error('Error fetching books:', error);
+                console.error('Error fetching books:', error.message);
             }
         };
 
@@ -28,23 +28,15 @@ function BorrowerPage() {
         }
 
         try {
-            const response = await axios.post(
-                `http://localhost:5000/api/loans/borrow/${bookId}`,
-                {},
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                }
-            );
+            const response = await api.post(`/loans/borrow/${bookId}`);
             alert(response.data.message);
             // Update the book list to reflect the new availability status
             const updatedBooks = books.map((book) =>
-                book._id === bookId ? {...book, borrowed: true} : book
+                book._id === bookId ? {...book, pending: true} : book
             );
             setBooks(updatedBooks);
         } catch (error) {
-            console.error('Error borrowing book:', error);
+            console.error('Error borrowing book:', error.message);
             alert('Failed to borrow the book. Please try again later.');
         }
     };
@@ -52,6 +44,11 @@ function BorrowerPage() {
     return (
         <div className="min-h-screen bg-gradient-to-b from-purple-100 to-blue-100 p-8">
             <div className="max-w-6xl mx-auto">
+                <nav aria-label="Account" className="flex gap-4 justify-center mb-4 underline">
+                    <Link to="/register">Register</Link>
+                    <Link to="/borrower-login">Borrower login</Link>
+                    <Link to="/login">Admin login</Link>
+                </nav>
                 <h1 className="text-4xl font-bold text-center mb-8 text-gray-800">Welcome to the Library</h1>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                     {books.map((book) => (
@@ -68,10 +65,10 @@ function BorrowerPage() {
                             />
                             <h2 className="text-2xl font-semibold text-gray-800">{book.title}</h2>
                             <p className="text-gray-600 mb-4">By {book.author}</p>
-                            {book.borrowed ? (
+                            {book.borrowed || book.pending ? (
                                 <span
                                     className="absolute top-2 right-2 bg-red-500 text-white px-3 py-1 rounded-lg text-sm">
-                                    Checked Out
+                                    {book.pending ? 'Pending approval' : 'Checked out'}
                                 </span>
                             ) : (
                                 <button

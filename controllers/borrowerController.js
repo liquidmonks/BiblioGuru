@@ -19,9 +19,10 @@ export const registerBorrower = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 10);
 
         const newBorrower = new Borrower({name, email, password: hashedPassword});
-        const savedBorrower = await newBorrower.save();
+        await newBorrower.save();
+        const {_id} = newBorrower;
 
-        res.status(201).json(savedBorrower);
+        res.status(201).json({_id, name, email});
     } catch (err) {
         res.status(500).json({error: 'Server Error'});
     }
@@ -31,9 +32,11 @@ export const registerBorrower = async (req, res) => {
 export const updateBorrower = async (req, res) => {
     try {
         const borrowerId = req.params.id;
-        const updates = req.body;
+        const {name, email, password} = req.body;
+        const updates = {name, email};
+        if (password) updates.password = await bcrypt.hash(password, 10);
 
-        const updatedBorrower = await Borrower.findByIdAndUpdate(borrowerId, updates, {new: true});
+        const updatedBorrower = await Borrower.findByIdAndUpdate(borrowerId, updates, {new: true, runValidators: true});
         if (!updatedBorrower) {
             return res.status(404).json({error: 'Borrower not found'});
         }
@@ -64,7 +67,10 @@ export const deleteBorrower = async (req, res) => {
 export const loginBorrower = async (req, res) => {
     try {
         const {email, password} = req.body;
-        const borrower = await Borrower.findOne({email});
+        if (typeof email !== 'string' || typeof password !== 'string') {
+            return res.status(400).json({error: 'Email and password are required'});
+        }
+        const borrower = await Borrower.findOne({email}).select('+password');
 
         if (!borrower) {
             return res.status(401).json({error: 'Invalid credentials'});

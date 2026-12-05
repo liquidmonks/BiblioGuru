@@ -1,10 +1,19 @@
+import Loan, {openLoanFilter} from '../models/Loan.js';
 import Book from '../models/Book.js';
 
 // Get all books
 export const getAllBooks = async (req, res) => {
     try {
-        const books = await Book.find();
-        res.json(books);
+        const [books, loans] = await Promise.all([
+            Book.find().lean(),
+            Loan.find(openLoanFilter, 'book borrower status').lean(),
+        ]);
+        const byBook = new Map(loans.map(loan => [String(loan.book), loan]));
+        res.json(books.map(book => {
+            const loan = byBook.get(String(book._id));
+            if (!loan) return book;
+            return {...book, borrowed: loan.status !== 'Pending', pending: loan.status === 'Pending', borrower: loan.borrower};
+        }));
     } catch (err) {
         res.status(500).json({error: 'Server Error'});
     }
@@ -27,9 +36,10 @@ export const createBook = async (req, res) => {
 export const updateBook = async (req, res) => {
     try {
         const bookId = req.params.id;
-        const updates = req.body;
+        const {title, author, imageUrl} = req.body;
+        const updates = {title, author, imageUrl};
 
-        const updatedBook = await Book.findByIdAndUpdate(bookId, updates, {new: true});
+        const updatedBook = await Book.findByIdAndUpdate(bookId, updates, {new: true, runValidators: true});
         if (!updatedBook) {
             return res.status(404).json({error: 'Book not found'});
         }

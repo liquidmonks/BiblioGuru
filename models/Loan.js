@@ -9,7 +9,7 @@ const loanSchema = new mongoose.Schema(
         },
         borrower: {
             type: mongoose.Schema.Types.ObjectId,
-            ref: 'User',
+            ref: 'Borrower',
             required: true,
         },
         status: {
@@ -26,6 +26,8 @@ const loanSchema = new mongoose.Schema(
             type: Date,
             default: Date.now,
         },
+        dueDate: Date,
+        open: Boolean,
         returnDate: {
             type: Date,
             required: false,
@@ -33,5 +35,15 @@ const loanSchema = new mongoose.Schema(
     },
     {timestamps: true}
 );
+
+// A book can have one outstanding request, including a return awaiting verification.
+loanSchema.index({book: 1}, {unique: true, partialFilterExpression: {open: true}});
+
+// Include outstanding records created before the open field existed.
+export const openLoanFilter = {$or: [
+    {open: true},
+    {status: {$in: ['Pending', 'Approved']}},
+    {status: 'Returned', verification: 'Pending'},
+]};
 
 export default mongoose.model('Loan', loanSchema);

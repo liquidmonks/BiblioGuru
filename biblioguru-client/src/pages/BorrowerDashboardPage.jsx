@@ -1,68 +1,31 @@
-import React, {useEffect, useState} from 'react';
-import axios from 'axios';
+import {useCallback, useEffect, useState} from 'react';
+import api from '../services/api';
 import {toast} from 'react-toastify';
 
 function BorrowerDashboardPage() {
     const [books, setBooks] = useState([]);
     const [borrowedBooks, setBorrowedBooks] = useState([]);
     const [loading, setLoading] = useState(false);
-    const token = localStorage.getItem('token');
+
+    const refresh = useCallback(async () => {
+        const [catalog, history] = await Promise.all([api.get('/books'), api.get('/loans/history')]);
+        setBooks(catalog.data);
+        setBorrowedBooks(history.data);
+    }, []);
 
     useEffect(() => {
-        const fetchBooks = async () => {
-            try {
-                const response = await axios.get('http://localhost:5000/api/books', {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                });
-                setBooks(response.data);
-            } catch (error) {
-                console.error('Error fetching books:', error);
-                toast.error('Failed to fetch books.');
-            }
-        };
+        refresh().catch(() => toast.error('Could not load the catalog and loan history.'));
+    }, [refresh]);
 
-        const fetchBorrowedBooks = async () => {
-            try {
-                const response = await axios.get('http://localhost:5000/api/loans/history', {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                });
-                setBorrowedBooks(response.data);
-            } catch (error) {
-                console.error('Error fetching borrowed books:', error);
-                toast.error('Failed to fetch borrowed books.');
-            }
-        };
-
-        fetchBooks();
-        fetchBorrowedBooks();
-    }, [token]);
-
-    const handleBorrowBook = async (bookId) => {
+    const requestLoan = async (action, bookId) => {
+        setLoading(true);
         try {
-            setLoading(true);
-            const response = await axios.post(
-                `http://localhost:5000/api/loans/borrow`,
-                {bookId},
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                }
-            );
-            toast.success(response.data.message || 'Book borrowed successfully.');
-            setLoading(false);
-            // Refresh books and borrowed books
-            fetchBooks();
-            fetchBorrowedBooks();
+            const response = await api.post(`/loans/${action}/${bookId}`);
+            toast.success(response.data.message);
+            await refresh();
         } catch (error) {
-            console.error('Error borrowing book:', error.response || error);
-            toast.error(
-                error.response?.data?.error || 'Failed to borrow book. Please try again.'
-            );
+            toast.error(error.response?.data?.error || 'Could not update the loan.');
+        } finally {
             setLoading(false);
         }
     };
@@ -76,11 +39,11 @@ function BorrowerDashboardPage() {
                         <img src={book.imageUrl} alt={book.title} className="w-full h-48 object-cover mb-4"/>
                         <h2 className="text-2xl font-bold mb-2">{book.title}</h2>
                         <p className="text-gray-600 mb-4">By {book.author}</p>
-                        {book.status === 'Pending Approval' ? (
-                            <p className="text-yellow-500">Pending Approval</p>
+                        {book.pending || book.borrowed ? (
+                            <p className="text-yellow-500">{book.pending ? 'Pending approval' : 'Checked out'}</p>
                         ) : (
                             <button
-                                onClick={() => handleBorrowBook(book._id)}
+                                onClick={() => requestLoan('borrow', book._id)}
                                 className="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600"
                                 disabled={loading}
                             >
@@ -95,6 +58,10 @@ function BorrowerDashboardPage() {
                 {borrowedBooks.map((loan) => (
                     <li key={loan._id}>
                         {loan.book?.title || 'Unknown Book'} - Status: {loan.status}
+                        {loan.book && loan.status === 'Approved' && (
+                            <button disabled={loading} onClick={() => requestLoan('return', loan.book._id)}
+                                    className="ml-3 underline">Request return</button>
+                        )}
                     </li>
                 ))}
             </ul>

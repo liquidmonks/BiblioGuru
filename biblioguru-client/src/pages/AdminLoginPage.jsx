@@ -1,6 +1,6 @@
-import React, {useState} from 'react';
-import axios from 'axios';
-import toast from 'react-hot-toast';
+import {useState} from 'react';
+import api from '../services/api';
+import {toast} from 'react-toastify';
 
 function AdminLoginPage() {
     const [username, setUsername] = useState('');
@@ -8,15 +8,14 @@ function AdminLoginPage() {
 
     const handleLogin = async () => {
         try {
-            const response = await axios.post('http://localhost:5000/api/auth/admin-login', {
+            const response = await api.post('/auth/login', {
                 username,
                 password,
             });
-            console.log('Admin login successful:', response.data); // Log the response
             localStorage.setItem('token', response.data.token);
             toast.success('Login successful');
         } catch (error) {
-            console.error('Error logging in:', error.response || error); // Log detailed error
+            console.error('Error logging in:', error.message); // Log detailed error
             toast.error(error.response?.data?.error || 'Login failed. Please try again.');
         }
     };

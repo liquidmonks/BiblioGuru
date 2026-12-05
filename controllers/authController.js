@@ -9,13 +9,16 @@ const generateToken = (id, role, expiresIn = '7d') => {
 
 // Admin Login
 export const adminLogin = async (req, res) => {
-    const {username, password} = req.body;
+    const {username, password} = req.body || {};
+    if (typeof username !== 'string' || typeof password !== 'string') {
+        return res.status(400).json({error: 'Username and password are required'});
+    }
 
     try {
         // Find the admin in the `users` collection by username and role
         const admin = await User.findOne({username, role: 'admin'});
         if (!admin) {
-            return res.status(404).json({error: 'Admin not found'});
+            return res.status(401).json({error: 'Invalid credentials'});
         }
 
         // Check the password

@@ -1,105 +1,79 @@
 # BiblioGuru
 
-> *A personal library collection and loan management system.*
+[![CI](https://github.com/liquidmonks/BiblioGuru/actions/workflows/ci.yml/badge.svg)](https://github.com/liquidmonks/BiblioGuru/actions/workflows/ci.yml)
+![React](https://img.shields.io/badge/React-18-087ea4)
+![Express](https://img.shields.io/badge/Express-4-444444)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-116149)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-## 📖 Overview
+A personal library catalog and loan tracker. Readers browse books, register, request a loan and see their borrowing history. The librarian manages the catalog and borrower directory, approves requests and verifies returns. A book becomes available again after the librarian verifies its return.
 
-**BiblioGuru** is a cloud-based application designed to help users catalog their personal book collections and manage loans to friends, family, and other borrowers. The application tracks each book's title, author, borrower details, loan dates, and return status. By integrating AI-powered cataloging, BiblioGuru simplifies book management by allowing users to add books simply by uploading an image. The AI processes the image and identifies the book details, which are then added to the database.
+## Run locally
 
-The system also provides features for borrower management, ensuring you can keep track of who borrowed which books and when they're expected to return them. The UI includes an admin panel where you can manage your library with full CRUD capabilities.
+Use Node.js 22 or Node.js 20.19+ and a running MongoDB instance. From the repository root:
 
-## 📜 Table of Contents
+```sh
+npm ci
+npm --prefix biblioguru-client ci
+cp .env.example .env
+```
 
-- [Overview](#overview)
-- [Features](#features)
-- [Technologies Used](#technologies-used)
-- [Getting Started](#getting-started)
-- [Usage](#usage)
-- [Contributing](#contributing)
-- [Author](#author)
-- [License](#license)
+Edit the root `.env`. The example points to the local `biblioguru` database, starts the API on port 5000 and sets the client's `VITE_API_URL` to that API. Replace the sample `JWT_SECRET` with a private random value. Generate one with `openssl rand -hex 32`. Only variables prefixed with `VITE_` belong in the browser bundle.
 
-## 🚀 Features
+Set `ADMIN_EMAIL` and `ADMIN_INITIAL_PASSWORD` in the root `.env` for the one-time admin bootstrap. Run:
 
-- AI-powered book cataloging by uploading book images.
-- Full CRUD capabilities for managing book collection and borrowers.
-- Loan tracking with borrow and return dates.
-- Borrower management, including contact information and reminders.
-- Administrative login for book and borrower management.
-- Modern UI design styled with Tailwind CSS.
-- User-friendly web interface to browse books and manage loans.
-- Image and GIF placeholders showcasing the program in action.
-- Export book and borrower records to XML format for easy sharing (e.g., on Google Sheets).
+```sh
+node addAdminUser.js
+node seed.js
+npm run dev
+```
 
-## 🛠️ Technologies Used
+The admin username is `admin`. Re-running the bootstrap preserves the existing password. Remove the initial password from the environment after setup. The optional seed adds five sample books.
 
-- **Frontend**: HTML, Tailwind CSS
-- **Backend**: Node.js, Express.js
-- **Database**: MongoDB (NoSQL database for flexibility in cataloging)
-- **AI Integration**: OpenAI API for cataloging books via image recognition
-- **Authentication**: JSON Web Token (JWT) for admin login
-- **Cloud Hosting**: Render, Vercel, or another free cloud hosting provider
+In a second terminal, run `npm --prefix biblioguru-client run dev` and open the local URL Vite prints. The catalog links to registration, borrower login and admin login. The API's liveness endpoint is `GET /api/health`.
 
-## 📂 Getting Started
+## Architecture
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/liquidmonks/biblioguru.git
-   ```
-2. **Install dependencies:**
-   ```bash
-   cd biblioguru
-   npm install
-   ```
-3. **Configure environment variables:**
-   - Create a `.env` file to store the following variables:
-     - `MONGO_URI` (MongoDB connection string)
-     - `OPENAI_API_KEY` (API key for OpenAI integration)
-     - `JWT_SECRET` (Secret key for JWT authentication)
-4. **Run the application:**
-   ```bash
-   npm start
-   ```
+- **Client** — `biblioguru-client/src` contains the React router and pages. Vite builds the app, Tailwind supplies the styles, and a shared Axios client sends requests to `VITE_API_URL` with the signed-in account's bearer token.
+- **API** — `server.js` exports the Express app. Running it directly connects to MongoDB and initializes the loan index before accepting traffic. Routes delegate to controllers. JWT middleware resolves borrowers and admins against their respective collections.
+- **Storage** — Mongoose models store catalog entries, borrower profiles, admin users and loan history. A unique partial index reserves each book while its loan is open. Returns stay reserved until verification.
 
-## 📊 Usage
+## API
 
-- **Admin Access:** Log in with admin credentials to manage your book catalog and borrowers.
-- **Book Cataloging:** Upload an image of the book cover, and the AI will identify and add it to the catalog.
-- **Loan Management:** Track who borrowed each book and send reminders as needed.
-- **Export Records:** Export the list of books and borrower information in XML format for easy sharing and integration with other platforms like Google Sheets.
+All paths below are relative to `/api`. Protected routes accept `Authorization: Bearer <token>`. Loan requests and returns use a **book ID**. Admin approval and verification use a **loan ID**.
 
-## 🌱 Contributing
+| Method | Path | Access | Operation |
+| --- | --- | --- | --- |
+| GET | `/health` | Public | API liveness |
+| GET | `/books` | Public | Browse catalog and availability |
+| POST | `/books` | Admin | Add a title and author, optionally with an image URL |
+| PUT, DELETE | `/books/:id` | Admin | Edit or remove a book |
+| POST | `/auth/login` | Public | Admin sign-in with username and password |
+| POST | `/borrowers/register` | Public | Register with name, email and password |
+| POST | `/borrowers/login` | Public | Borrower sign-in with email and password |
+| GET | `/borrowers` | Admin | List borrowers |
+| PUT, DELETE | `/borrowers/:id` | Admin | Edit or remove a borrower |
+| POST | `/loans/borrow/:id` | Borrower | Request a loan |
+| POST | `/loans/return/:id` | Loan owner | Request a return |
+| GET | `/loans/history` | Signed in | Read the account's loan history |
+| GET | `/loans` | Admin | List loans with book and borrower details |
+| POST | `/loans/approve/:id` | Admin | Approve a pending loan |
+| POST | `/loans/verify-return/:id` | Admin | Verify a return and release the book |
 
-We welcome contributions from the open-source community! To contribute:
+## Commands
 
-1. Fork the repository.
-2. Create a new branch for your feature (`git checkout -b feature/new-feature`).
-3. Make your changes and commit them (`git commit -m 'Add new feature'`).
-4. Push to the branch (`git push origin feature/new-feature`).
-5. Open a Pull Request.
+Run these from the repository root.
 
-## 👤 Author
+| Command | Purpose |
+| --- | --- |
+| `npm start` / `npm run dev` | Start the API / restart it on source changes |
+| `npm test` | Run HTTP, JWT and model tests without a database |
+| `npm --prefix biblioguru-client run dev` | Start the Vite development server |
+| `npm --prefix biblioguru-client run lint` | Check client source with ESLint |
+| `npm --prefix biblioguru-client run build` | Build the client in `biblioguru-client/dist` |
+| `npm --prefix biblioguru-client run preview` | Serve the built client locally |
+| `node addAdminUser.js` / `node userseed.js` | Bootstrap the admin account using either entry point |
+| `node seed.js` | Add missing sample books |
+| `node resetDatabase.js --confirm` | Delete all loans and clear book checkout fields in the database selected by `MONGO_URI` |
 
-**Liquid Monks**  
-- GitHub: [liquidmonks](https://github.com/liquidmonks)
-
-## 📜 License
-
-This project is licensed under the MIT License. See the LICENSE file for more details.
-
----
-
-## 📷 Placeholder Image and GIF
-
-- *Placeholder for the application interface image*  
-  ![App Screenshot](placeholder-image.png)
-
-- *Placeholder for GIF showcasing the application's book cataloging feature*  
-  ![App GIF](placeholder-gif.gif)
-
-## ✨ Improvements & Ideas
-
-- Consider adding a social sharing feature so users can share their favorite books or loan experiences.
-- Implement a calendar view for better visualization of loan due dates.
-- Allow users to add ratings and reviews for each book to add more value to the library collection.
-- Enhance UX with notifications for upcoming or overdue returns.
+GitHub Actions runs the backend tests, client lint and production build on Node.js 20 and 22. BiblioGuru is distributed under the [MIT license](LICENSE).

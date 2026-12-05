@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import axios from 'axios';
+import api from '../services/api';
 
 function ManageBorrowersPage() {
     const [borrowers, setBorrowers] = useState([]);
@@ -11,10 +11,10 @@ function ManageBorrowersPage() {
     useEffect(() => {
         const fetchBorrowers = async () => {
             try {
-                const response = await axios.get('http://localhost:5000/api/borrowers');
+                const response = await api.get('/borrowers');
                 setBorrowers(response.data);
             } catch (error) {
-                console.error('Error fetching borrowers:', error);
+                console.error('Error fetching borrowers:', error.message);
             }
         };
         fetchBorrowers();
@@ -28,7 +28,7 @@ function ManageBorrowersPage() {
 
     const handleUpdate = async () => {
         try {
-            await axios.put(`http://localhost:5000/api/borrowers/${editBorrower._id}`, {
+            await api.put(`/borrowers/${editBorrower._id}`, {
                 name: newName,
                 email: newEmail,
                 password: newPassword,
@@ -36,16 +36,16 @@ function ManageBorrowersPage() {
             setEditBorrower(null);
             window.location.reload(); // Refresh the list after updating
         } catch (error) {
-            console.error('Error updating borrower:', error);
+            console.error('Error updating borrower:', error.message);
         }
     };
 
     const handleDelete = async (borrowerId) => {
         try {
-            await axios.delete(`http://localhost:5000/api/borrowers/${borrowerId}`);
+            await api.delete(`/borrowers/${borrowerId}`);
             setBorrowers(borrowers.filter((borrower) => borrower._id !== borrowerId));
         } catch (error) {
-            console.error('Error deleting borrower:', error);
+            console.error('Error deleting borrower:', error.message);
         }
     };
 

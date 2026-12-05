@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import {useNavigate} from 'react-router-dom';
 
 function LoginPage() {
@@ -10,14 +10,14 @@ function LoginPage() {
     const handleLogin = async (e) => {
         e.preventDefault();
         try {
-            const response = await axios.post('http://localhost:5000/api/auth/login', {
+            const response = await api.post('/auth/login', {
                 username,
                 password,
             });
             localStorage.setItem('token', response.data.token);
             navigate('/dashboard');
         } catch (err) {
-            console.error(err);
+            console.error(err.message);
             alert('Invalid credentials');
         }
     };
