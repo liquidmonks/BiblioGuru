@@ -1,6 +1,5 @@
 import Book from '../models/Book.js';
 import Loan, {openLoanFilter} from '../models/Loan.js';
-import moment from 'moment';
 
 export async function borrowBook(req, res, next) {
     try {
@@ -14,7 +13,7 @@ export async function borrowBook(req, res, next) {
             book: book._id,
             borrower: req.user.id,
             open: true,
-            dueDate: moment().add(14, 'days').toDate(),
+            dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
         });
         res.json({message: 'Loan request pending approval'});
     } catch (err) {
